@@ -2,12 +2,17 @@ from django.http import Http404
 from django.shortcuts import render
 from .models import RemsWeather, Weather
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db.models import Max, Min
 from .serializers import WeatherSerializer
-from .forms import PLOT_METRIC_CHOICES, PlotForm
+from .forms import (
+    PLOT_DATABASE_CHOICES,
+    PLOT_PARAMETER_CHOICES,
+    PLOT_PARAMETER_CONFIG,
+    PlotForm,
+)
 from rest_framework import generics, status
 from rest_framework.response import Response
 from datetime import datetime
+import math
 
 from io import BytesIO
 import base64
@@ -17,28 +22,16 @@ from matplotlib import pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 
-PLOT_METRIC_LABELS = dict(PLOT_METRIC_CHOICES)
-PLOT_Y_AXIS_LABELS = {
-    'ls': 'Solar longitude (°)',
-    'max_temp': 'Air temperature (°C)',
-    'min_temp': 'Air temperature (°C)',
-    'max_gts_temp': 'Ground temperature (°C)',
-    'min_gts_temp': 'Ground temperature (°C)',
-    'pressure': 'Pressure (Pa)',
-    'sunrise': 'Local true solar time (LTST)',
-    'sunset': 'Local true solar time (LTST)',
-}
-PLOT_COLORS = {
-    'ls': 'darkorange',
-    'max_temp': 'firebrick',
-    'min_temp': 'royalblue',
-    'max_gts_temp': 'saddlebrown',
-    'min_gts_temp': 'peru',
-    'pressure': 'slateblue',
-    'sunrise': 'darkorange',
-    'sunset': 'midnightblue',
-}
 LTST_METRICS = frozenset(('sunrise', 'sunset'))
+PLOT_MODELS = {
+    'inta': Weather,
+    'rems': RemsWeather,
+}
+PLOT_LINE_COLORS = (
+    'darkorange',
+    'royalblue',
+    'seagreen',
+)
 
 
 def weather_list(request):
@@ -116,86 +109,128 @@ def weather_detail(request, sol):
     )
 
 def generate_weather_plot(request):
-    inta_weather = Weather.objects.filter(source="inta-csic")
-    sol_bounds = inta_weather.aggregate(min_sol=Min('sol'), max_sol=Max('sol'))
-    form = PlotForm(
-        request.GET if request.GET else None,
-        min_sol=sol_bounds['min_sol'],
-        max_sol=sol_bounds['max_sol'],
-    )
+    form = PlotForm(request.GET if request.GET else None)
+    selection_controls = [
+        {
+            'index': index,
+            'database': form[f'database_{index}'],
+            'parameter': form[f'parameter_{index}'],
+            'visible': (
+                index == 1
+                or bool(form.data.get(f'database_{index}'))
+                or bool(form.data.get(f'parameter_{index}'))
+            ),
+        }
+        for index in range(1, 4)
+    ]
+    parameter_options = {
+        database: [
+            {'value': parameter, 'label': label}
+            for parameter, label in PLOT_PARAMETER_CHOICES[database]
+        ]
+        for database, _ in PLOT_DATABASE_CHOICES
+    }
     context = {
         'form': form,
-        'available_min_sol': sol_bounds['min_sol'],
-        'available_max_sol': sol_bounds['max_sol'],
+        'selection_controls': selection_controls,
+        'parameter_options': parameter_options,
     }
 
     if request.GET and form.is_valid():
-        sol_from = form.cleaned_data['sol_from']
-        sol_to = form.cleaned_data['sol_to']
-        metric = form.cleaned_data['metric']
-        weather_data = list(
-            inta_weather.filter(sol__gte=sol_from, sol__lte=sol_to)
-            .only('sol', 'terrestrial_date', metric)
-            .order_by('sol')
-        )
-        plot_image = _generate_plot(weather_data, sol_from, sol_to, metric)
-        if plot_image is None:
-            metric_label = PLOT_METRIC_LABELS[metric]
-            context['error'] = (
-                f'No {metric_label.lower()} data is available between '
-                f'Sol {sol_from} and Sol {sol_to}.'
-            )
+        series = []
+        empty_series = []
+        for selection in form.cleaned_data['selections']:
+            database = selection['database']
+            parameter = selection['parameter']
+            queryset = PLOT_MODELS[database].objects.all()
+            if database == 'inta':
+                queryset = queryset.filter(source='inta-csic')
+            points = [
+                (sol, _plot_value(parameter, value))
+                for sol, value in queryset.values_list('sol', parameter).order_by('sol')
+            ]
+            if not any(value is not None for _, value in points):
+                empty_series.append(
+                    f"{selection['database_label']} — {selection['label']}"
+                )
+                continue
+            series.append({
+                **selection,
+                'label': f"{selection['database_label']} — {selection['label']}",
+                'sols': [sol for sol, _ in points],
+                'values': [
+                    value if value is not None else float('nan')
+                    for _, value in points
+                ],
+            })
+
+        if not series:
+            context['error'] = 'No data is available for the selected parameters.'
         else:
-            records_by_sol = {record.sol: record for record in weather_data}
+            plotted_sols = [
+                sol
+                for item in series
+                for sol, value in zip(item['sols'], item['values'])
+                if not math.isnan(value)
+            ]
+            sol_from, sol_to = min(plotted_sols), max(plotted_sols)
             context.update({
-                'plot_image': plot_image,
-                'sol_from': sol_from,
-                'sol_to': sol_to,
-                'metric_label': PLOT_METRIC_LABELS[metric],
-                'date_from': records_by_sol[sol_from].terrestrial_date,
-                'date_to': records_by_sol[sol_to].terrestrial_date,
+                'plot_image': _generate_plot(series, sol_from, sol_to),
+                'plot_sol_from': sol_from,
+                'plot_sol_to': sol_to,
+                'plot_panel_count': len({item['unit'] for item in series}),
+                'plot_series_count': len(series),
+                'empty_series': empty_series,
             })
 
     return render(request, 'weather/weather_plot.html', context)
 
 
-def _generate_plot(weather_data, sol_from, sol_to, metric):
-    points = []
-    has_data = False
-    for record in weather_data:
-        value = getattr(record, metric)
-        if metric in LTST_METRICS:
-            value = _ltst_to_hours(value)
-        if value is not None:
-            has_data = True
-        points.append((record.sol, value if value is not None else float('nan')))
-    if not has_data:
-        return None
+def _plot_value(parameter, value):
+    if parameter in LTST_METRICS:
+        return _ltst_to_hours(value)
+    return value
 
-    sols, values = zip(*points)
-    figure, axis = plt.subplots(figsize=(10, 6))
+
+def _generate_plot(series, sol_from, sol_to):
+    grouped_series = {}
+    for item in series:
+        grouped_series.setdefault(item['unit'], []).append(item)
+
+    figure, axes = plt.subplots(
+        len(grouped_series),
+        1,
+        figsize=(10, max(4, 3.6 * len(grouped_series))),
+        sharex=True,
+        squeeze=False,
+    )
     buffer = BytesIO()
     try:
-        axis.plot(
-            sols,
-            values,
-            label=PLOT_METRIC_LABELS[metric],
-            color=PLOT_COLORS[metric],
-            marker='o',
+        figure.suptitle(
+            f'Weather parameters over the whole available period '
+            f'(Sol {sol_from}–{sol_to})'
         )
-        axis.set_xlabel('Sol')
-        axis.set_ylabel(PLOT_Y_AXIS_LABELS[metric])
-        axis.set_title(
-            f'{PLOT_METRIC_LABELS[metric]} from Sol {sol_from} to Sol {sol_to}'
-        )
-        if metric in LTST_METRICS:
-            axis.set_ylim(0, 24)
-            axis.set_yticks(range(0, 24, 2))
-            axis.yaxis.set_major_formatter(
-                FuncFormatter(lambda value, _: _format_ltst_tick(value))
-            )
-        axis.legend()
-        axis.grid()
+        for axis, (unit, unit_series) in zip(axes.flat, grouped_series.items()):
+            for index, item in enumerate(unit_series):
+                axis.plot(
+                    item['sols'],
+                    item['values'],
+                    label=item['label'],
+                    color=PLOT_LINE_COLORS[index],
+                    marker='o',
+                    markersize=3,
+                )
+            axis.set_ylabel(unit_series[0]['axis_label'])
+            axis.legend()
+            axis.grid()
+            if unit == 'ltst':
+                axis.set_ylim(0, 24)
+                axis.set_yticks(range(0, 24, 2))
+                axis.yaxis.set_major_formatter(
+                    FuncFormatter(lambda value, _: _format_ltst_tick(value))
+                )
+        axes.flat[-1].set_xlabel('Sol')
+        figure.tight_layout(rect=(0, 0, 1, 0.96))
         figure.savefig(buffer, format='png')
         buffer.seek(0)
         image_base64 = base64.b64encode(buffer.read()).decode('utf-8')

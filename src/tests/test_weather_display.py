@@ -156,4 +156,5 @@ def test_rems_only_sols_are_not_in_inta_pages_but_show_as_most_recent(client):
     assert b"No INTA weather record is available for this sol." in detail_response.content
     assert b"REMS measurements" in detail_response.content
     assert plot_response.status_code == 200
-    assert "Available sol range: 10–10." in plot_response.content.decode()
+    assert b"Whole available period" in plot_response.content
+    assert b"Select database" in plot_response.content

@@ -86,7 +86,7 @@
             </button>
             <div id="primary-navigation" class="nav-links hidden flex flex-col w-full mt-2 md:mt-0 md:w-auto md:flex md:flex-row md:items-center space-y-0 md:space-x-4">
                 <a class="block py-2 md:py-0 text-gray-700 hover:text-orange-600" href="{% url 'weather:weather_list' %}">Weather List</a>
-                <a class="block py-2 md:py-0 text-gray-700 hover:text-orange-600" href="{% url 'weather:generate_weather_plot' %}">Generate Weather Plot</a>
+                <a class="block py-2 md:py-0 text-gray-700 hover:text-orange-600" href="{% url 'weather:generate_weather_plot' %}">Plot</a>
                 <a class="block py-2 md:py-0 text-gray-700 hover:text-orange-600" data-testid="nav-blog" href="{% url 'core:community_posts' %}">Blog</a>
                 {% if user.is_authenticated %}
                     <span data-testid="nav-greeting" class="block py-2 md:py-0 text-gray-700">Hello, {{ user.username }}</span>

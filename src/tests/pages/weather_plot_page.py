@@ -8,22 +8,24 @@ class WeatherPlotPage(BasePage):
         self.path = 'plot'
         self.url = self.base_url + self.path
 
-        self.sol_from_input = page.locator('input#id_sol_from')
-        self.sol_to_input = page.locator('input#id_sol_to')
-        self.metric_selector = page.locator('select#id_metric')
-        self.generate_plot_button = page.get_by_role('button', name='Generate Plot')
-        self.invalid_sol_range_error_message = page.get_by_text(
-            'Sol to must be greater than Sol from.'
+        self.period_selector = page.locator('select#id_period')
+        self.add_parameter_button = page.get_by_role(
+            'button', name='Add another parameter option'
         )
+        self.plot_button = page.get_by_role('button', name='Plot')
+        self.parameter_sections = page.locator('.plot-parameter-section')
 
     def navigate(self):
         self.page.goto(self.url)
 
-    def fill_plot_from_and_submit(self, sol_from, sol_to, metric):
-        self.sol_from_input.fill(str(sol_from))
-        self.sol_to_input.fill(str(sol_to))
-        self.metric_selector.select_option(metric)
-        self.generate_plot_button.click()
+    def select_parameter(self, index, database, parameter):
+        self.page.locator(f'#id_database_{index}').select_option(database)
+        self.page.locator(f'#id_parameter_{index}').select_option(parameter)
+
+    def fill_plot_and_submit(self, database, parameter):
+        self.period_selector.select_option('whole')
+        self.select_parameter(1, database, parameter)
+        self.plot_button.click()
 
     def get_plot_img(self):
         return self.page.get_by_alt_text('Weather Plot')
@@ -32,8 +34,8 @@ class WeatherPlotPage(BasePage):
         plot_img = self.get_plot_img()
         plot_img.get_attribute('src')
 
-    def get_plot_url(self, sol_from, sol_to, metric):
-        return f'{self.url}?sol_from={sol_from}&sol_to={sol_to}&metric={metric}'
-    
-    def get_no_data_error_message(self, sol_from, sol_to):
-        return self.page.get_by_text(f'No weather data available for Sol range {sol_from} to {sol_to}.')
+    def get_plot_url(self, database, parameter):
+        return (
+            f'{self.url}?period=whole&database_1={database}'
+            f'&parameter_1={parameter}'
+        )
