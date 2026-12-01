@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from weather.models import RemsWeather, Weather
 from .forms import PostForm
 from .models import Comment, Post
 from weather.models import Weather
@@ -50,10 +51,13 @@ class ApiAuthorAssignmentTests(TestCase):
 
 class CreateTestUserCommandTests(TestCase):
     def test_requires_test_user_credentials(self):
-        with patch.dict(os.environ, {
-            "TEST_USER_USERNAME": "",
-            "TEST_USER_PASSWORD": "",
-        }):
+        with patch.dict(
+            os.environ,
+            {
+                "TEST_USER_USERNAME": "",
+                "TEST_USER_PASSWORD": "",
+            },
+        ):
             with self.assertRaisesMessage(
                 CommandError,
                 "Set TEST_USER_USERNAME and TEST_USER_PASSWORD",
@@ -82,12 +86,15 @@ class CreateTestUserCommandTests(TestCase):
             username="test-user",
             password="old-password",
         )
-        with patch.dict(os.environ, {
-            "TEST_USER_USERNAME": "test-user",
-            "TEST_USER_PASSWORD": "new-password",
-            "TEST_ADMIN_USERNAME": "",
-            "TEST_ADMIN_PASSWORD": "",
-        }):
+        with patch.dict(
+            os.environ,
+            {
+                "TEST_USER_USERNAME": "test-user",
+                "TEST_USER_PASSWORD": "new-password",
+                "TEST_ADMIN_USERNAME": "",
+                "TEST_ADMIN_PASSWORD": "",
+            },
+        ):
             call_command("create_test_user", verbosity=0)
 
         user.refresh_from_db()
@@ -97,11 +104,13 @@ class CreateTestUserCommandTests(TestCase):
 
 class PostFormTests(TestCase):
     def test_accepts_post_content_of_at_least_1000_characters(self):
-        form = PostForm(data={
-            "content": "x" * 1000,
-            "font_color": "#000000",
-            "background_color": "#ffffff",
-        })
+        form = PostForm(
+            data={
+                "content": "x" * 1000,
+                "font_color": "#000000",
+                "background_color": "#ffffff",
+            }
+        )
 
         self.assertTrue(form.is_valid(), form.errors)
 
@@ -148,39 +157,104 @@ class LandingPageWeatherSummaryTests(TestCase):
             sunrise="05:28",
             sunset="17:32",
         )
+        RemsWeather.objects.create(
+            terrestrial_date="2020-01-02",
+            sol=11,
+            min_temp=-85,
+            max_temp=-18,
+            min_gts_temp=-115,
+            max_gts_temp=8,
+            pressure=820,
+            sunrise="05:30",
+            sunset="17:30",
+        )
+        RemsWeather.objects.create(
+            terrestrial_date="2020-01-06",
+            sol=15,
+            min_temp=-95,
+            max_temp=-5,
+            min_gts_temp=-125,
+            max_gts_temp=15,
+            pressure=860,
+            sunrise="05:27",
+            sunset="17:33",
+        )
 
-    def test_shows_coverage_and_record_champions(self):
+    def test_shows_coverage_champions_and_latest_source_separately(self):
         response = self.client.get(reverse("core:index"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["coverage"], {
-            "min_sol": 10,
-            "max_sol": 14,
-            "record_count": 3,
-            "sol_span": 5,
-            "missing_count": 2,
-            "percentage": 60.0,
-        })
+        self.assertEqual(
+            response.context["coverage"]["INTA"],
+            {
+                "record_count": 3,
+                "min_sol": 10,
+                "max_sol": 14,
+                "sol_span": 5,
+                "missing_count": 2,
+                "percentage": 60.0,
+            },
+        )
+        self.assertEqual(
+            response.context["coverage"]["REMS"],
+            {
+                "record_count": 2,
+                "min_sol": 11,
+                "max_sol": 15,
+                "sol_span": 5,
+                "missing_count": 3,
+                "percentage": 40.0,
+            },
+        )
         champions = {
-            champion["label"]: champion
-            for champion in response.context["champions"]
+            champion["label"]: champion for champion in response.context["champions"]
         }
-        self.assertEqual(champions["Warmest air"]["record"].sol, 12)
-        self.assertEqual(champions["Coldest air"]["record"].sol, 12)
-        self.assertEqual(champions["Warmest ground"]["record"].sol, 12)
-        self.assertEqual(champions["Coldest ground"]["record"].sol, 12)
-        self.assertEqual(champions["Highest pressure"]["record"].sol, 12)
-        self.assertEqual(champions["Lowest pressure"]["record"].sol, 14)
+        self.assertEqual(champions["Warmest air"]["sources"]["INTA"]["record"].sol, 12)
+        self.assertEqual(champions["Warmest air"]["sources"]["REMS"]["record"].sol, 15)
+        self.assertEqual(champions["Coldest air"]["sources"]["INTA"]["record"].sol, 12)
+        self.assertEqual(champions["Coldest air"]["sources"]["REMS"]["record"].sol, 15)
+        self.assertEqual(
+            champions["Warmest ground"]["sources"]["INTA"]["record"].sol, 12
+        )
+        self.assertEqual(
+            champions["Warmest ground"]["sources"]["REMS"]["record"].sol, 15
+        )
+        self.assertEqual(
+            champions["Coldest ground"]["sources"]["INTA"]["record"].sol, 12
+        )
+        self.assertEqual(
+            champions["Coldest ground"]["sources"]["REMS"]["record"].sol, 15
+        )
+        self.assertEqual(
+            champions["Highest pressure"]["sources"]["INTA"]["record"].sol, 12
+        )
+        self.assertEqual(
+            champions["Highest pressure"]["sources"]["REMS"]["record"].sol, 15
+        )
+        self.assertEqual(
+            champions["Lowest pressure"]["sources"]["INTA"]["record"].sol, 14
+        )
+        self.assertEqual(
+            champions["Lowest pressure"]["sources"]["REMS"]["record"].sol, 11
+        )
+        self.assertEqual(response.context["recent_sol"].sol, 15)
+        self.assertEqual(response.context["recent_sol_source"], "REMS")
 
         self.assertContains(response, "Current Champions")
         self.assertContains(response, "Data Coverage")
         self.assertContains(response, "Missing sols in range")
+        self.assertContains(response, "Source: REMS")
+        self.assertContains(response, "INTA")
+        self.assertContains(response, "REMS")
 
     def test_handles_empty_and_null_measurements(self):
         Weather.objects.all().delete()
+        RemsWeather.objects.all().delete()
         empty_response = self.client.get(reverse("core:index"))
         self.assertIsNone(empty_response.context["coverage"])
-        self.assertContains(empty_response, "No weather observations are currently available.")
+        self.assertContains(
+            empty_response, "No weather observations are currently available."
+        )
 
         Weather.objects.create(
             terrestrial_date="2020-01-01",
@@ -194,7 +268,10 @@ class LandingPageWeatherSummaryTests(TestCase):
             sunset="17:30",
         )
         response = self.client.get(reverse("core:index"))
-        self.assertTrue(all(
-            champion["record"] is None
-            for champion in response.context["champions"]
-        ))
+        self.assertTrue(
+            all(
+                source_result["record"] is None
+                for champion in response.context["champions"]
+                for source_result in champion["sources"].values()
+            )
+        )

@@ -10,7 +10,7 @@ FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures"
 
 
 class Command(BaseCommand):
-    help = "Parse a downloaded REMS sol and write a one-record Django fixture."
+    help = "Parse a downloaded REMS sol and write a range-named Django fixture."
 
     def add_arguments(self, parser):
         parser.add_argument("--sol", type=int, required=True)
@@ -23,12 +23,14 @@ class Command(BaseCommand):
         parser.add_argument(
             "--output",
             type=Path,
-            help="Output fixture path (default: weather/fixtures/weather_sol_<sol>.json).",
+            help="Output fixture path (default: weather/fixtures/weather_sol_<sol>_<sol>.json).",
         )
 
     def handle(self, *args, **options):
         sol = options["sol"]
-        output_path = options["output"] or FIXTURES_DIR / f"weather_sol_{sol}.json"
+        output_path = options["output"] or (
+            FIXTURES_DIR / f"weather_sol_{sol:05d}_{sol:05d}.json"
+        )
         try:
             record = parse_weather_record(options["data_root"], sol)
             output_path.parent.mkdir(parents=True, exist_ok=True)

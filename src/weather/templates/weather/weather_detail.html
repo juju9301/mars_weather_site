@@ -3,11 +3,25 @@
 {% block title %}Sol {{ sol.sol }}{% endblock title %}
 {% block content %}
 <div class="container mx-auto mt-5">
-    <h1 class="text-3xl font-bold mb-4">Sol {{ sol.sol }} Weather Details</h1>
-    <div class="bg-white shadow rounded-lg p-6">
-        <h2 class="text-xl font-semibold mb-4">Weather measurements</h2>
-        {% include "weather/_weather_data.html" with compact=False %}
-    </div>
+    <h1 class="text-3xl font-bold mb-4">Sol {{ sol_number }} Weather Details</h1>
+    {% if sol %}
+        <section class="bg-white shadow rounded-lg p-6" aria-labelledby="inta-weather-heading">
+            <h2 id="inta-weather-heading" class="text-xl font-semibold mb-4">INTA weather measurements</h2>
+            {% include "weather/_weather_data.html" with sol=sol compact=False %}
+        </section>
+    {% else %}
+        <section class="bg-white shadow rounded-lg p-6" aria-labelledby="inta-weather-heading">
+            <h2 id="inta-weather-heading" class="text-xl font-semibold mb-2">INTA weather measurements</h2>
+            <p>No INTA weather record is available for this sol.</p>
+        </section>
+    {% endif %}
+    {% if rems_weather %}
+        <section class="bg-white shadow rounded-lg mt-6 p-6" aria-labelledby="rems-weather-heading" data-testid="rems-weather">
+            <h2 id="rems-weather-heading" class="text-xl font-semibold mb-4">REMS measurements</h2>
+            {% include "weather/_rems_weather_data.html" with rems=rems_weather %}
+        </section>
+        {% include "weather/_rems_quality_summary.html" %}
+    {% endif %}
     <a href="{% url 'weather:weather_list' %}" class="text-orange-600 mt-3 inline-block">Back to Weather List</a>
 </div>
 {% endblock content %}

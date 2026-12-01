@@ -7,7 +7,7 @@ from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 import requests
 from .models import Post, Comment
-from weather.models import Weather
+from weather.models import RemsWeather, Weather
 from .forms import RegisterForm, LoginForm, PostForm, CommentForm
 from .decorators import redirect_authenticated_user
 from django.contrib.auth.models import User
@@ -49,18 +49,24 @@ def logout_view(request):
         return redirect('core:index')
 
 def index(request):
-    weather_summary = Weather.objects.aggregate(
-        sol_count=Count('id'),
-        min_sol=Min('sol'),
-        max_sol=Max('sol'),
-    )
-    recent_sol = (
-        Weather.objects.filter(sol=weather_summary['max_sol']).first()
-        if weather_summary['max_sol'] is not None
-        else None
-    )
+    inta_weather = Weather.objects.filter(source='inta-csic')
+    rems_weather = RemsWeather.objects.all()
+    inta_recent_sol = inta_weather.order_by('-sol').first()
+    rems_recent_sol = rems_weather.order_by('-sol').first()
+    if rems_recent_sol and (
+        inta_recent_sol is None or rems_recent_sol.sol > inta_recent_sol.sol
+    ):
+        recent_sol = rems_recent_sol
+        recent_sol_source = 'REMS'
+    else:
+        recent_sol = inta_recent_sol
+        recent_sol_source = 'INTA' if inta_recent_sol else None
 
     champions = []
+    source_weather = (
+        ('INTA', inta_weather),
+        ('REMS', rems_weather),
+    )
     champion_fields = (
         ('Warmest air', 'max_temp', True, '°C'),
         ('Coldest air', 'min_temp', False, '°C'),
@@ -71,33 +77,52 @@ def index(request):
     )
     for label, field, highest_first, unit in champion_fields:
         ordering = f'-{field}' if highest_first else field
-        record = (
-            Weather.objects.filter(**{f'{field}__isnull': False})
-            .only('sol', 'terrestrial_date', field)
-            .order_by(ordering, 'sol')
-            .first()
-        )
+        source_champions = {}
+        for source_name, queryset in source_weather:
+            record = (
+                queryset.filter(**{f'{field}__isnull': False})
+                .only('sol', 'terrestrial_date', field)
+                .order_by(ordering, 'sol')
+                .first()
+            )
+            source_champions[source_name] = {
+                'record': record,
+                'value': getattr(record, field) if record is not None else None,
+            }
         champions.append({
             'label': label,
-            'record': record,
-            'value': getattr(record, field) if record is not None else None,
             'unit': unit,
+            'sources': source_champions,
         })
 
-    coverage = None
-    if weather_summary['sol_count']:
-        sol_span = weather_summary['max_sol'] - weather_summary['min_sol'] + 1
-        coverage = {
-            'min_sol': weather_summary['min_sol'],
-            'max_sol': weather_summary['max_sol'],
-            'record_count': weather_summary['sol_count'],
-            'sol_span': sol_span,
-            'missing_count': sol_span - weather_summary['sol_count'],
-            'percentage': round(weather_summary['sol_count'] / sol_span * 100, 1),
-        }
+    coverage = {}
+    for source_name, queryset in source_weather:
+        summary = queryset.aggregate(
+            record_count=Count('id'),
+            min_sol=Min('sol'),
+            max_sol=Max('sol'),
+        )
+        if summary['record_count']:
+            sol_span = summary['max_sol'] - summary['min_sol'] + 1
+            coverage[source_name] = {
+                **summary,
+                'sol_span': sol_span,
+                'missing_count': sol_span - summary['record_count'],
+                'percentage': round(summary['record_count'] / sol_span * 100, 1),
+            }
+        else:
+            coverage[source_name] = {
+                **summary,
+                'sol_span': 0,
+                'missing_count': 0,
+                'percentage': 0,
+            }
+    if not any(source['record_count'] for source in coverage.values()):
+        coverage = None
 
     return render(request, 'index.html', {
         'recent_sol': recent_sol,
+        'recent_sol_source': recent_sol_source,
         'champions': champions,
         'coverage': coverage,
     })

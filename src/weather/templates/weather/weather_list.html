@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container mx-auto mt-5 px-4 sm:px-6 lg:px-8">
     <h1 class="text-3xl font-bold mb-4">Sol Weather</h1>
-    <p>Weather data is imported from calibrated REMS products published in the <a href="https://atmos.nmsu.edu/PDS/data/PDS4/msl_rems_bundle/data_calibrated/SOL_04710_04843/" class="text-orange-600">NASA Planetary Data System</a>.</p>
+    <p>This list shows INTA weather records. REMS measurements, when available, are shown separately on the sol detail page.</p>
 
     <form method="get" action="" class="mb-4 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
         <div class="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
@@ -26,16 +26,13 @@
                         <th scope="col" class="sticky left-0 z-10 whitespace-nowrap border-r border-gray-200 bg-gray-100 px-3 py-2">Sol</th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Terrestrial</span><span class="block">date</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2">Season</th>
-                        <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Solar longitude</span><span class="block">(Ls)</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Min air</span><span class="block">(°C)</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Max air</span><span class="block">(°C)</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Min ground</span><span class="block">(GTS, °C)</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Max ground</span><span class="block">(GTS, °C)</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Pressure</span><span class="block">(Pa)</span></th>
-                        <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Pressure</span><span class="block">category</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Sunrise</span><span class="block">(LTST)</span></th>
                         <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">Sunset</span><span class="block">(LTST)</span></th>
-                        <th scope="col" class="whitespace-normal border-r border-gray-200 px-3 py-2"><span class="block">UV</span><span class="block">index</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -46,16 +43,13 @@
                             </th>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{{ sol.terrestrial_date|date:"Y-m-d" }}</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{{ sol.season|default_if_none:"N/A" }}</td>
-                            <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{% if sol.ls is not None %}{{ sol.ls }}°{% else %}N/A{% endif %}</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{% if sol.min_temp is not None %}{{ sol.min_temp }} °C{% else %}N/A{% endif %}</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{% if sol.max_temp is not None %}{{ sol.max_temp }} °C{% else %}N/A{% endif %}</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{% if sol.min_gts_temp is not None %}{{ sol.min_gts_temp }} °C{% else %}N/A{% endif %}</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{% if sol.max_gts_temp is not None %}{{ sol.max_gts_temp }} °C{% else %}N/A{% endif %}</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{% if sol.pressure is not None %}{{ sol.pressure }} Pa{% else %}N/A{% endif %}</td>
-                            <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{{ sol.pressure_string|default_if_none:"N/A" }}</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{{ sol.sunrise }} LTST</td>
                             <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{{ sol.sunset }} LTST</td>
-                            <td class="whitespace-nowrap border-r border-gray-200 px-3 py-2">{{ sol.local_uv_irradiance_index|default_if_none:"N/A" }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>

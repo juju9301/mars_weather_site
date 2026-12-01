@@ -27,6 +27,10 @@ class WeatherPlotViewTests(TestCase):
         self.assertContains(response, 'type="number" name="sol_from"')
         self.assertContains(response, 'type="number" name="sol_to"')
         self.assertNotContains(response, '<option value="10">')
+        self.assertContains(
+            response,
+            '<option value="min_gts_temp">Minimum ground temperature</option>',
+        )
 
     def test_rejects_reversed_out_of_range_and_missing_endpoint_sols(self):
         url = reverse("weather:generate_weather_plot")

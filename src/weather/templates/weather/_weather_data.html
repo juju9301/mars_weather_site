@@ -8,10 +8,6 @@
         <dd>{{ sol.season|default_if_none:"Not available" }}</dd>
     </div>
     <div class="grid grid-cols-3 gap-3 py-2">
-        <dt class="col-span-2 font-semibold text-gray-600">Solar longitude (Ls)</dt>
-        <dd>{% if sol.ls is not None %}{{ sol.ls }}°{% else %}Not available{% endif %}</dd>
-    </div>
-    <div class="grid grid-cols-3 gap-3 py-2">
         <dt class="col-span-2 font-semibold text-gray-600">Minimum air temperature</dt>
         <dd>{% if sol.min_temp is not None %}{{ sol.min_temp }} °C{% else %}Not available{% endif %}</dd>
     </div>
@@ -32,19 +28,11 @@
         <dd>{% if sol.pressure is not None %}{{ sol.pressure }} Pa{% else %}Not available{% endif %}</dd>
     </div>
     <div class="grid grid-cols-3 gap-3 py-2">
-        <dt class="col-span-2 font-semibold text-gray-600">Pressure category</dt>
-        <dd>{{ sol.pressure_string|default_if_none:"Not available" }}</dd>
-    </div>
-    <div class="grid grid-cols-3 gap-3 py-2">
         <dt class="col-span-2 font-semibold text-gray-600">Sunrise</dt>
         <dd>{{ sol.sunrise }} LTST</dd>
     </div>
     <div class="grid grid-cols-3 gap-3 py-2">
         <dt class="col-span-2 font-semibold text-gray-600">Sunset</dt>
         <dd>{{ sol.sunset }} LTST</dd>
-    </div>
-    <div class="grid grid-cols-3 gap-3 py-2">
-        <dt class="col-span-2 font-semibold text-gray-600">UV irradiance index</dt>
-        <dd>{{ sol.local_uv_irradiance_index|default_if_none:"Not available" }}</dd>
     </div>
 </dl>
