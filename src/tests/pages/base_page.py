@@ -18,7 +18,7 @@ class BasePage:
         self.nav_register_button = page.locator('[href="/register/"]')
         self.nav_logout_button = page.get_by_role('button', name="Logout")
         self.nav_greeting = page.get_by_test_id('nav-greeting')
-        self.nav_plot_link = page.get_by_role('link', name="Generate Weather Plot")
+        self.nav_plot_link = page.get_by_role('link', name="Plot")
         self.nav_weather_list = page.get_by_role('link', name="Weather List")
         self.nav_blog = page.get_by_test_id('nav-blog')
 
