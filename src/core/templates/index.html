@@ -47,7 +47,10 @@
                 <article class="site-panel p-5 sm:p-6" data-testid="recent-sol-document">
                     <header class="flex flex-wrap justify-between items-baseline border-b border-gray-500 pb-3 mb-2">
                         <h3 class="text-xl font-bold">Sol {{ recent_sol.sol }}</h3>
-                        <p>{{ recent_sol.terrestrial_date|date:"Y-m-d" }}</p>
+                        <div class="text-right">
+                            <p>{{ recent_sol.terrestrial_date|date:"Y-m-d" }}</p>
+                            <p class="text-sm font-bold" data-testid="recent-sol-source">Source: {{ recent_sol_source }}</p>
+                        </div>
                     </header>
                     {% include "weather/_weather_data.html" with sol=recent_sol compact=True %}
                     <a href="{{ recent_sol.get_absolute_url }}" class="inline-block mt-4 underline text-orange-800">View sol details</a>
@@ -64,26 +67,36 @@
         <div class="site-panel md:col-span-2 p-5 sm:p-6" aria-labelledby="data-coverage-heading" data-testid="data-coverage">
             <h2 id="data-coverage-heading" class="text-2xl font-bold mb-4">Data Coverage</h2>
             {% if coverage %}
-                <p class="mb-4">Weather observations are available for {{ coverage.record_count }} sols in the recorded range.</p>
-                <dl class="space-y-3">
-                    <div class="flex justify-between gap-4 border-b border-gray-400 pb-2">
-                        <dt>Sol range</dt>
-                        <dd class="font-bold">Sol {{ coverage.min_sol }}–{{ coverage.max_sol }}</dd>
-                    </div>
-                    <div class="flex justify-between gap-4 border-b border-gray-400 pb-2">
-                        <dt>Recorded sols</dt>
-                        <dd class="font-bold">{{ coverage.record_count }} / {{ coverage.sol_span }}</dd>
-                    </div>
-                    <div class="flex justify-between gap-4 border-b border-gray-400 pb-2">
-                        <dt>Missing sols in range</dt>
-                        <dd class="font-bold">{{ coverage.missing_count }}</dd>
-                    </div>
-                    <div class="flex justify-between gap-4">
-                        <dt>Range coverage</dt>
-                        <dd class="font-bold">{{ coverage.percentage }}%</dd>
-                    </div>
-                </dl>
-                <p class="mt-4 text-sm">Coverage is calculated between the earliest and latest recorded sols; sols outside this range are not counted as gaps.</p>
+                <div class="space-y-5">
+                    {% for source, stats in coverage.items %}
+                        <section class="border-b border-gray-400 pb-4 last:border-b-0 last:pb-0" data-testid="source-coverage">
+                            <h3 class="font-bold mb-2">{{ source }}</h3>
+                            {% if stats.record_count %}
+                                <dl class="space-y-2">
+                                    <div class="flex justify-between gap-4">
+                                        <dt>Sol range</dt>
+                                        <dd class="font-bold">Sol {{ stats.min_sol }}–{{ stats.max_sol }}</dd>
+                                    </div>
+                                    <div class="flex justify-between gap-4">
+                                        <dt>Recorded sols</dt>
+                                        <dd class="font-bold">{{ stats.record_count }} / {{ stats.sol_span }}</dd>
+                                    </div>
+                                    <div class="flex justify-between gap-4">
+                                        <dt>Missing sols in range</dt>
+                                        <dd class="font-bold">{{ stats.missing_count }}</dd>
+                                    </div>
+                                    <div class="flex justify-between gap-4">
+                                        <dt>Range coverage</dt>
+                                        <dd class="font-bold">{{ stats.percentage }}%</dd>
+                                    </div>
+                                </dl>
+                            {% else %}
+                                <p>No {{ source }} weather observations are currently available.</p>
+                            {% endif %}
+                        </section>
+                    {% endfor %}
+                </div>
+                <p class="mt-4 text-sm">Coverage is calculated separately between the earliest and latest recorded sols for each source; sols outside each range are not counted as gaps.</p>
             {% else %}
                 <p data-testid="no-weather-coverage">No weather observations are currently available.</p>
             {% endif %}
@@ -96,17 +109,24 @@
                 {% for champion in champions %}
                     <article class="border border-gray-400 p-3" data-testid="weather-champion">
                         <h3 class="font-bold">{{ champion.label }}</h3>
-                        {% if champion.record %}
-                            <p class="text-xl">{{ champion.value }} {{ champion.unit }}</p>
-                            <p class="text-sm">
-                                <a href="{{ champion.record.get_absolute_url }}" class="underline text-orange-800">
-                                    Sol {{ champion.record.sol }}
-                                </a>
-                                · {{ champion.record.terrestrial_date|date:"Y-m-d" }}
-                            </p>
-                        {% else %}
-                            <p class="text-sm">No measurement available.</p>
-                        {% endif %}
+                        <div class="mt-2 space-y-3">
+                            {% for source, result in champion.sources.items %}
+                                <div data-testid="champion-source">
+                                    <p class="font-semibold">{{ source }}</p>
+                                    {% if result.record %}
+                                        <p class="text-xl">{{ result.value }} {{ champion.unit }}</p>
+                                        <p class="text-sm">
+                                            <a href="{{ result.record.get_absolute_url }}" class="underline text-orange-800">
+                                                Sol {{ result.record.sol }}
+                                            </a>
+                                            · {{ result.record.terrestrial_date|date:"Y-m-d" }}
+                                        </p>
+                                    {% else %}
+                                        <p class="text-sm">No measurement available.</p>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
                     </article>
                 {% endfor %}
             </div>

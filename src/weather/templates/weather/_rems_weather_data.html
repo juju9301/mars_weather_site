@@ -1,0 +1,66 @@
+<dl class="text-base text-gray-700 divide-y divide-gray-400">
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">REMS terrestrial date</dt>
+        <dd>{{ rems.terrestrial_date|date:"Y-m-d" }}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Minimum air temperature</dt>
+        <dd>{% if rems.min_temp is not None %}{{ rems.min_temp }} °C{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Mean air temperature</dt>
+        <dd>{% if rems.mean_temp is not None %}{{ rems.mean_temp|floatformat:2 }} °C{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Maximum air temperature</dt>
+        <dd>{% if rems.max_temp is not None %}{{ rems.max_temp }} °C{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Coldest burst mean (GTS)</dt>
+        <dd>{% if rems.min_gts_temp is not None %}{{ rems.min_gts_temp }} °C{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Mean ground temperature (GTS)</dt>
+        <dd>{% if rems.mean_gts_temp is not None %}{{ rems.mean_gts_temp|floatformat:2 }} °C{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Raw minimum ground temperature (GTS)</dt>
+        <dd>{% if rems.raw_min_gts_temp is not None %}{{ rems.raw_min_gts_temp|floatformat:2 }} °C{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Maximum ground temperature (GTS)</dt>
+        <dd>{% if rems.max_gts_temp is not None %}{{ rems.max_gts_temp }} °C{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Mean pressure</dt>
+        <dd>{% if rems.pressure is not None %}{{ rems.pressure }} Pa{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Minimum pressure</dt>
+        <dd>{% if rems.min_pressure is not None %}{{ rems.min_pressure|floatformat:2 }} Pa{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Maximum pressure</dt>
+        <dd>{% if rems.max_pressure is not None %}{{ rems.max_pressure|floatformat:2 }} Pa{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Sunrise</dt>
+        <dd>{{ rems.sunrise|default_if_none:"Not available" }}{% if rems.sunrise %} LTST{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Sunset</dt>
+        <dd>{{ rems.sunset|default_if_none:"Not available" }}{% if rems.sunset %} LTST{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Daylight mean UV_ABC irradiance</dt>
+        <dd>{% if rems.uv_abc_daylight_mean is not None %}{{ rems.uv_abc_daylight_mean|floatformat:4 }} W/m²{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Daylight peak UV_ABC irradiance</dt>
+        <dd>{% if rems.uv_abc_daylight_peak is not None %}{{ rems.uv_abc_daylight_peak|floatformat:4 }} W/m²{% else %}Not available{% endif %}</dd>
+    </div>
+    <div class="grid grid-cols-3 gap-3 py-2">
+        <dt class="col-span-2 font-semibold text-gray-600">Source</dt>
+        <dd>{{ rems.source }}</dd>
+    </div>
+</dl>

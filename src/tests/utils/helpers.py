@@ -119,12 +119,7 @@ def get_latest_weather_from_fixture():
 
 
 def get_weather_fixture_len():
-    fixture_paths = [WEATHER_FIXTURE_PATH]
-    fixture_paths.extend(WEATHER_FIXTURE_PATH.parent.glob("weather_sol_*.json"))
-    return sum(
-        len(json.loads(path.read_text(encoding="utf-8")))
-        for path in fixture_paths
-    )
+    return len(json.loads(WEATHER_FIXTURE_PATH.read_text(encoding="utf-8")))
 
 
 def compare_texts(text1, text2):

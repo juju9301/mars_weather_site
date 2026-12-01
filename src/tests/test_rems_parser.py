@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from django.core.management import call_command
 from django.test import TestCase
 
-from weather.rems_parser import fixture_json, parse_weather_record
+from weather.rems_parser import discover_sols, fixture_json, parse_weather_record
 
 
 SOL = 4843
@@ -105,11 +105,8 @@ class RemsParserTests(TestCase):
 
         record = parse_weather_record(self.data_root, SOL)
         fields = record["fields"]
-        self.assertEqual(record["model"], "weather.Weather")
-        self.assertIsNone(fields["orig_id"])
+        self.assertEqual(record["model"], "weather.RemsWeather")
         self.assertEqual(fields["terrestrial_date"], "2026-03-22")
-        self.assertIsNone(fields["ls"])
-        self.assertIsNone(fields["season"])
         self.assertEqual((fields["min_temp"], fields["max_temp"]), (-73, -53))
         self.assertAlmostEqual(fields["mean_temp"], -65.82)
         self.assertEqual(fields["pressure"], 870)
@@ -147,6 +144,35 @@ class RemsParserTests(TestCase):
         self.assertNotIn("wind_speed", fields)
         self.assertNotIn("wind_direction", fields)
         self.assertNotIn("atmo_opacity", fields)
+        self.assertNotIn("ls", fields)
+        self.assertNotIn("season", fields)
+        self.assertNotIn("pressure_string", fields)
+        self.assertNotIn("local_uv_irradiance_index", fields)
+
+    def test_missing_solar_crossings_leave_sunrise_and_uv_unavailable(self):
+        self._write_sample_tables(
+            [[
+                "1", "04843M05:00:00", "04843 05:00:00",
+                "180", "0111", "200", "111111111", "1.2", "11001",
+                "800", "11",
+            ]],
+        )
+        _write_product(
+            self.directory,
+            "ADR",
+            ADR_COLUMNS,
+            [
+                ["1", "04843M05:00:00", "04843 05:00:00", "247", "40"],
+                ["2", "04843M06:00:00", "04843 06:00:00", "247", "50"],
+            ],
+        )
+
+        fields = parse_weather_record(self.data_root, SOL)["fields"]
+
+        self.assertIsNone(fields["sunrise"])
+        self.assertIsNone(fields["sunset"])
+        self.assertIsNone(fields["uv_abc_daylight_mean"])
+        self.assertIsNone(fields["uv_abc_daylight_peak"])
 
     def test_generated_fixture_loads_without_a_source_primary_key(self):
         self._write_sample_tables(
@@ -162,10 +188,9 @@ class RemsParserTests(TestCase):
 
         call_command("loaddata", str(fixture_path), verbosity=0)
 
-        from weather.models import Weather
+        from weather.models import RemsWeather
 
-        weather = Weather.objects.get(sol=SOL)
-        self.assertIsNone(weather.orig_id)
+        weather = RemsWeather.objects.get(sol=SOL)
         self.assertEqual(weather.source, "NASA PDS REMS RDR")
         self.assertEqual(weather.raw_min_gts_temp, -93.15)
 
@@ -182,6 +207,13 @@ class RemsParserTests(TestCase):
         record = parse_weather_record(self.data_root, SOL)
 
         self.assertEqual(record["fields"]["sol"], SOL)
+
+    def test_discovers_numeric_and_pds_style_sol_directories(self):
+        (self.data_root / "SOL04842").mkdir()
+        (self.data_root / "4841").mkdir()
+        (self.data_root / "SOL_00001_00089").mkdir()
+
+        self.assertEqual(discover_sols(self.data_root), [4841, 4842, 4843])
 
     def test_reads_text_label_fallback_when_no_label_is_present(self):
         self._write_sample_tables(
@@ -301,11 +333,18 @@ class RemsParserTests(TestCase):
         ]
         call_command("loaddata", *(str(path) for path in fixture_paths), verbosity=0)
 
-        from weather.models import Weather
+        from weather.models import RemsWeather, Weather
 
         expected_count = sum(
             len(json.loads(path.read_text(encoding="utf-8")))
             for path in fixture_paths
         )
-        self.assertEqual(Weather.objects.count(), expected_count)
-        self.assertTrue(Weather.objects.filter(sol=SOL).exists())
+        self.assertEqual(
+            Weather.objects.count(),
+            len(json.loads(fixture_paths[0].read_text(encoding="utf-8"))),
+        )
+        self.assertEqual(
+            RemsWeather.objects.count(),
+            expected_count - Weather.objects.count(),
+        )
+        self.assertTrue(RemsWeather.objects.filter(sol=3995).exists())

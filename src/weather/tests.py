@@ -29,7 +29,7 @@ class WeatherPlotViewTests(TestCase):
         self.assertNotContains(response, '<option value="10">')
         self.assertContains(
             response,
-            '<option value="min_gts_temp">Coldest burst mean</option>',
+            '<option value="min_gts_temp">Minimum ground temperature</option>',
         )
 
     def test_rejects_reversed_out_of_range_and_missing_endpoint_sols(self):
@@ -65,11 +65,6 @@ class WeatherPlotViewTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertTrue(response.context["plot_image"].startswith("data:image/png;base64,"))
-                if metric == "min_gts_temp":
-                    self.assertEqual(
-                        response.context["metric_label"],
-                        "Coldest burst mean",
-                    )
 
     def test_reports_when_selected_metric_has_no_data(self):
         Weather.objects.filter(sol__in=(12, 15)).update(ls=None)

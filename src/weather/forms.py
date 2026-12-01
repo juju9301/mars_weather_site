@@ -9,7 +9,7 @@ PLOT_METRIC_CHOICES = (
     ("max_temp", "Maximum air temperature"),
     ("min_temp", "Minimum air temperature"),
     ("max_gts_temp", "Maximum ground temperature"),
-    ("min_gts_temp", "Coldest burst mean"),
+    ("min_gts_temp", "Minimum ground temperature"),
     ("pressure", "Pressure"),
     ("sunrise", "Sunrise"),
     ("sunset", "Sunset"),
@@ -70,9 +70,10 @@ class PlotForm(forms.Form):
             return cleaned_data
 
         available_endpoints = set(
-            Weather.objects.filter(sol__in=(sol_from, sol_to)).values_list(
-                "sol", flat=True
-            )
+            Weather.objects.filter(
+                source="inta-csic",
+                sol__in=(sol_from, sol_to),
+            ).values_list("sol", flat=True)
         )
         for field_name, sol in (("sol_from", sol_from), ("sol_to", sol_to)):
             if sol not in available_endpoints:

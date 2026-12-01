@@ -1,4 +1,5 @@
 import logging
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,29 @@ from .pds import (
     _select_table,
     _table_definitions,
 )
+
+_SOL_DIRECTORY = re.compile(r"^(?:SOL)?0*(\d+)$", re.IGNORECASE)
+
+
+def discover_sols(data_root: Path) -> list[int]:
+    """Return sol numbers from immediate numeric or SOL-prefixed directories."""
+    data_root = Path(data_root)
+    if not data_root.is_dir():
+        raise RemsDataError(f"REMS data directory does not exist: {data_root}.")
+
+    sols = set()
+    for path in data_root.iterdir():
+        if not path.is_dir():
+            continue
+        match = _SOL_DIRECTORY.fullmatch(path.name)
+        if match:
+            sols.add(int(match.group(1)))
+    if not sols:
+        raise RemsDataError(
+            f"No sol directories found under {data_root}; expected names such "
+            "as 4843 or SOL04843."
+        )
+    return sorted(sols)
 
 
 def _parse_weather_record(
@@ -74,18 +98,13 @@ def _parse_weather_record(
     }
     quality_summary["product_staging"] = staging_summary
     fields: dict[str, Any] = {
-        "orig_id": None,
         "terrestrial_date": terrestrial_date.isoformat(),
         "sol": sol,
-        "ls": None,
-        "season": None,
-        "pressure_string": None,
-        "local_uv_irradiance_index": None,
         "source": "NASA PDS REMS RDR",
         "rems_quality_summary": quality_summary,
         **summary_fields,
     }
-    return {"model": "weather.Weather", "fields": fields}
+    return {"model": "weather.RemsWeather", "fields": fields}
 
 
 def parse_weather_records(

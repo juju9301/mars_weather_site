@@ -1,3 +1,13 @@
-from .rems_ingestion import RemsDataError, fixture_json, parse_weather_record
+from .rems_ingestion import (
+    RemsDataError,
+    discover_sols,
+    fixture_json,
+    parse_weather_record,
+)
 
-__all__ = ["RemsDataError", "fixture_json", "parse_weather_record"]
+__all__ = [
+    "RemsDataError",
+    "discover_sols",
+    "fixture_json",
+    "parse_weather_record",
+]

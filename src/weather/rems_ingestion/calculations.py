@@ -48,7 +48,7 @@ def _metric_quality(
 
 def _solar_crossing_seconds(
     rows: list[dict[str, str]], *, sunrise: bool
-) -> float:
+) -> float | None:
     points = []
     for index, row in enumerate(rows, start=1):
         zenith = _measurement(row, "SOLAR_ZENITHAL_ANGLE", index)
@@ -68,8 +68,7 @@ def _solar_crossing_seconds(
         fraction = (90 - angle_before) / (angle_after - angle_before)
         return time_before + fraction * (time_after - time_before)
 
-    name = "sunrise" if sunrise else "sunset"
-    raise RemsDataError(f"Could not determine {name} from the ADR solar geometry.")
+    return None
 
 
 def _format_ltst(seconds: float) -> str:
@@ -122,13 +121,19 @@ def summarize_weather(
 
     sunrise_seconds = _solar_crossing_seconds(adr_rows, sunrise=True)
     sunset_seconds = _solar_crossing_seconds(adr_rows, sunrise=False)
-    sunrise = _format_ltst(sunrise_seconds)
-    sunset = _format_ltst(sunset_seconds)
-    daylight_row_entries = [
-        (index, row)
-        for index, row in enumerate(rmd_rows, start=1)
-        if sunrise_seconds <= _ltst_seconds(row["LTST"]) <= sunset_seconds
-    ]
+    sunrise = (
+        _format_ltst(sunrise_seconds) if sunrise_seconds is not None else None
+    )
+    sunset = (
+        _format_ltst(sunset_seconds) if sunset_seconds is not None else None
+    )
+    daylight_row_entries = []
+    if sunrise_seconds is not None and sunset_seconds is not None:
+        daylight_row_entries = [
+            (index, row)
+            for index, row in enumerate(rmd_rows, start=1)
+            if sunrise_seconds <= _ltst_seconds(row["LTST"]) <= sunset_seconds
+        ]
     daylight_rows = [row for _, row in daylight_row_entries]
     uv_values = []
     if rmd_rows and "UV_ABC" in rmd_rows[0]:

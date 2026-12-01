@@ -8,6 +8,9 @@ from ..utils.constants import BASE_URL
 def test_weather_detail_displays_rems_metrics_and_quality_summary(page: Page):
     page.goto(f"{BASE_URL}3997")
 
+    rems_section = page.get_by_test_id("rems-weather")
+    expect(rems_section).to_be_visible()
+    expect(rems_section).to_contain_text("Mean air temperature")
     expect(page.get_by_text("-76 °C", exact=True)).to_be_visible()
     expect(page.get_by_text("-49.04 °C", exact=True)).to_be_visible()
     expect(page.get_by_text("-44.07 °C", exact=True)).to_be_visible()
@@ -17,7 +20,7 @@ def test_weather_detail_displays_rems_metrics_and_quality_summary(page: Page):
     expect(page.get_by_text("10.7000 W/m²", exact=True)).to_be_visible()
     expect(page.get_by_text("05:38 LTST", exact=True)).to_be_visible()
     expect(page.get_by_test_id("rems-quality-summary")).to_contain_text(
-        "Sol data summary"
+        "REMS processing and quality summary"
     )
     expect(page.get_by_text("Solar longitude", exact=False)).to_have_count(0)
     expect(page.get_by_text("Pressure category", exact=False)).to_have_count(0)
@@ -39,8 +42,9 @@ def test_weather_list_shows_compact_measurements(page: Page):
     expect(sol_row.locator('th[scope="row"]')).to_have_text("Sol 4842")
     expect(sol_row).to_contain_text("-67 °C")
     expect(sol_row).to_contain_text("849 Pa")
-    expect(page.locator("thead")).to_contain_text("Mean air")
-    expect(page.locator("thead")).to_contain_text("Daylight UV mean")
+    expect(page.locator("thead")).to_contain_text("Min ground")
+    expect(page.locator("thead")).not_to_contain_text("Mean air")
+    expect(page.locator("thead")).not_to_contain_text("Daylight UV mean")
     expect(page.get_by_text("Solar longitude", exact=False)).to_have_count(0)
     expect(page.get_by_text("Pressure category", exact=False)).to_have_count(0)
     expect(page.get_by_text("UV irradiance index", exact=False)).to_have_count(0)

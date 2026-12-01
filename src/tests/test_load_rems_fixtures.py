@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
-from weather.models import Weather
+from weather.models import RemsWeather, Weather
 
 
 def _write_fixture(directory: Path, sol: int, **overrides):
@@ -21,9 +21,9 @@ def _write_fixture(directory: Path, sol: int, **overrides):
         "raw_min_gts_temp": -139.77,
     }
     fields.update(overrides)
-    path = directory / f"weather_sol_{sol}.json"
+    path = directory / f"weather_sol_{sol:05d}_{sol:05d}.json"
     path.write_text(
-        json.dumps([{"model": "weather.Weather", "fields": fields}]),
+        json.dumps([{"model": "weather.RemsWeather", "fields": fields}]),
         encoding="utf-8",
     )
     return path
@@ -36,7 +36,7 @@ class LoadRemsFixturesTests(TestCase):
         self.fixture_dir = Path(temporary_directory.name)
 
     def test_updates_existing_sol_when_explicitly_requested(self):
-        existing = Weather.objects.create(
+        inta_record = Weather.objects.create(
             terrestrial_date=date(2024, 1, 1),
             sol=3995,
             sunrise="05:00",
@@ -44,7 +44,6 @@ class LoadRemsFixturesTests(TestCase):
             source="inta-csic",
             min_gts_temp=-78,
         )
-        existing_pk = existing.pk
         _write_fixture(self.fixture_dir, 3995)
 
         call_command(
@@ -54,20 +53,30 @@ class LoadRemsFixturesTests(TestCase):
             update_existing=True,
         )
 
-        existing.refresh_from_db()
-        self.assertEqual(existing.pk, existing_pk)
-        self.assertEqual(existing.source, "NASA PDS REMS RDR")
-        self.assertEqual(existing.min_gts_temp, -84)
-        self.assertEqual(existing.raw_min_gts_temp, -139.77)
+        rems = RemsWeather.objects.get(sol=3995)
+        self.assertEqual(rems.source, "NASA PDS REMS RDR")
+        self.assertEqual(rems.min_gts_temp, -84)
+        self.assertEqual(rems.raw_min_gts_temp, -139.77)
+        inta_record.refresh_from_db()
+        self.assertEqual(inta_record.source, "inta-csic")
+        self.assertEqual(inta_record.min_gts_temp, -78)
 
     def test_refuses_to_replace_existing_sol_without_flag(self):
-        existing = Weather.objects.create(
+        Weather.objects.create(
             terrestrial_date=date(2024, 1, 1),
             sol=3995,
             sunrise="05:00",
             sunset="17:00",
             source="inta-csic",
             min_gts_temp=-78,
+        )
+        existing = RemsWeather.objects.create(
+            terrestrial_date=date(2024, 1, 1),
+            sol=3995,
+            sunrise="06:00",
+            sunset="18:00",
+            source="NASA PDS REMS RDR",
+            min_gts_temp=-81,
         )
         _write_fixture(self.fixture_dir, 3995)
 
@@ -79,8 +88,8 @@ class LoadRemsFixturesTests(TestCase):
             )
 
         existing.refresh_from_db()
-        self.assertEqual(existing.source, "inta-csic")
-        self.assertEqual(existing.min_gts_temp, -78)
+        self.assertEqual(existing.source, "NASA PDS REMS RDR")
+        self.assertEqual(existing.min_gts_temp, -81)
 
     def test_inserts_missing_sol(self):
         _write_fixture(self.fixture_dir, 3996)
@@ -91,6 +100,6 @@ class LoadRemsFixturesTests(TestCase):
             fixture_dir=self.fixture_dir,
         )
 
-        weather = Weather.objects.get(sol=3996)
+        weather = RemsWeather.objects.get(sol=3996)
         self.assertEqual(weather.source, "NASA PDS REMS RDR")
         self.assertEqual(weather.min_gts_temp, -84)

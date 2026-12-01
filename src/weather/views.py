@@ -1,5 +1,6 @@
-from django.shortcuts import render, get_object_or_404
-from .models import Weather
+from django.http import Http404
+from django.shortcuts import render
+from .models import RemsWeather, Weather
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Max, Min
 from .serializers import WeatherSerializer
@@ -41,15 +42,16 @@ LTST_METRICS = frozenset(('sunrise', 'sunset'))
 
 
 def weather_list(request):
+    inta_weather = Weather.objects.filter(source="inta-csic")
     sol_query = request.GET.get('sol')
     date_query = request.GET.get('terrestrial_date')
     
     if sol_query:
-        soles = Weather.objects.filter(sol=sol_query)
+        soles = inta_weather.filter(sol=sol_query)
     elif date_query:
-        soles = Weather.objects.filter(terrestrial_date=date_query)
+        soles = inta_weather.filter(terrestrial_date=date_query)
     else:
-        soles = Weather.objects.all()
+        soles = inta_weather
     
     paginator = Paginator(soles, 50)  # Show 50 sols per page
     page_number = request.GET.get('page')
@@ -64,10 +66,14 @@ def weather_list(request):
     return render(request, 'weather/weather_list.html', {'soles': soles, 'page_obj': page_obj})
 
 def weather_detail(request, sol):
-    sol_to_show = get_object_or_404(
-        Weather, sol=sol
-    )
-    quality_summary = sol_to_show.rems_quality_summary or {}
+    inta_weather = Weather.objects.filter(source="inta-csic", sol=sol).first()
+    rems_weather = RemsWeather.objects.filter(sol=sol).first()
+    if inta_weather is None and rems_weather is None:
+        raise Http404
+
+    quality_summary = {}
+    if rems_weather is not None:
+        quality_summary = rems_weather.rems_quality_summary or {}
     metric_labels = (
         ("air_temperature", "Air temperature"),
         ("ground_temperature", "Ground temperature (GTS)"),
@@ -101,14 +107,17 @@ def weather_detail(request, sol):
         request,
         'weather/weather_detail.html',
         {
-            'sol': sol_to_show,
+            'sol': inta_weather,
+            'sol_number': sol,
+            'rems_weather': rems_weather,
             'quality_summary': quality_summary,
             'quality_metrics': quality_metrics,
         },
     )
 
 def generate_weather_plot(request):
-    sol_bounds = Weather.objects.aggregate(min_sol=Min('sol'), max_sol=Max('sol'))
+    inta_weather = Weather.objects.filter(source="inta-csic")
+    sol_bounds = inta_weather.aggregate(min_sol=Min('sol'), max_sol=Max('sol'))
     form = PlotForm(
         request.GET if request.GET else None,
         min_sol=sol_bounds['min_sol'],
@@ -125,7 +134,7 @@ def generate_weather_plot(request):
         sol_to = form.cleaned_data['sol_to']
         metric = form.cleaned_data['metric']
         weather_data = list(
-            Weather.objects.filter(sol__gte=sol_from, sol__lte=sol_to)
+            inta_weather.filter(sol__gte=sol_from, sol__lte=sol_to)
             .only('sol', 'terrestrial_date', metric)
             .order_by('sol')
         )
